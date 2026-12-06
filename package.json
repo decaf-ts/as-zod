@@ -115,7 +115,11 @@
       "glob": "^14.0.7",
       "minimatch": "^11.0.10"
     },
-    "brace-expansion": "^5.0.8"
+    "brace-expansion": "^5.0.8",
+    "@decaf-ts/decoration": "$@decaf-ts/decoration",
+    "@decaf-ts/decorator-validation": "$@decaf-ts/decorator-validation",
+    "@decaf-ts/for-testing": "$@decaf-ts/for-testing",
+    "@decaf-ts/utils": "$@decaf-ts/utils"
   },
   "dependencies": {
     "@decaf-ts/decoration": "^1.0.0",
