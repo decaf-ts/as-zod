@@ -18,3 +18,8 @@ Zod schemas.
 
 Zod version support: `^0.0.1` targets Zod 3.x; `^1.0.0` (current major) targets
 Zod 4.x. The package depends on `zod` `^4.6.7`.
+
+The package is side-effect free on import (`sideEffects: false`) and no longer
+registers its library version with `Metadata.registerLibrary` on import. There
+is no explicit install facade; the cross-package migration notes live at
+`workdocs/migrations/SAA-5410-explicit-install-facades.md` in the workspace root.

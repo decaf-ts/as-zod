@@ -10,7 +10,11 @@ npm install @decaf-ts/as-zod @decaf-ts/decorator-validation @decaf-ts/decoration
 ```
 
 `zod` is a runtime dependency of `@decaf-ts/as-zod`, and the decorators come
-from `@decaf-ts/decorator-validation` / `@decaf-ts/decoration`.
+from `@decaf-ts/decorator-validation` / `@decaf-ts/decoration`. The package is
+side-effect free on import, does not self-register its version, and has no
+`installX()` facade; all helpers are available directly from the package root
+(`modelToZod`, `zodToModel`, `zodify`, `zodifyValidation`, `zFrom`, `zToModel`,
+and the `z` namespace).
 
 ## Model to Zod
 
@@ -218,9 +222,12 @@ type PersonCtor = ModelFromZod<PersonSchema>;
   requires a root `ZodObject`.
 - **Are `@default`/transforms supported?** No; `ZodDefault`, `ZodCatch`,
   `ZodReadonly`, and `ZodBranded` wrappers are explicitly rejected.
-- **Does the package register itself with Decaf metadata on import?** Yes. The
-  package root registers `@decaf-ts/as-zod` via `Metadata.registerLibrary`, and
-  `VERSION`/`COMMIT`/`FULL_VERSION` are replaced at build time.
+- **Does the package register itself with Decaf metadata on import?** No. The
+  import-time `Metadata.registerLibrary("@decaf-ts/as-zod", ...)` call was
+  removed, and there is no `installX()` facade in this package. If you need it
+  in `Metadata.libraries()`, register it explicitly:
+  `Metadata.allowReregistration(true); Metadata.registerLibrary("@decaf-ts/as-zod", VERSION); Metadata.allowReregistration(false);`
+  (`VERSION`/`COMMIT`/`FULL_VERSION` are still replaced at build time).
 
 ## Coding Principles
 

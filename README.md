@@ -2,7 +2,7 @@
 
 ## Decaf-ts as Zod module
 
-Small addon to enable two-way convertion between Models and Zod
+Small addon to enable two-way conversion between Models and Zod
 
 > Release docs refreshed on 2025-11-26. See [workdocs/reports/RELEASE_NOTES.md](./workdocs/reports/RELEASE_NOTES.md) for ticket summaries.
 
@@ -28,22 +28,266 @@ Small addon to enable two-way convertion between Models and Zod
 
 Documentation available [here](https://decaf-ts.github.io/as-zod/)
 
-Minimal size: 3.7 KB kb gzipped
+Minimal size: ##PACKAGE_SIZE## kb gzipped
 
 
 ### Description
 
-Easy two-way conversion from Models to Zod
+`@decaf-ts/as-zod` provides two-way conversion between Decaf `Model` classes and
+Zod schemas.
 
-versions `^0.0.1` are for zod 3.x. `^1.0.0` for zod 4.x
+- `z.from(ModelClass)` / `modelToZod(model)` build a Zod object schema from a
+  decorated model, translating `@required`, descriptions, nested models,
+  collections, unions, and the supported decorator-validation rules.
+- `z.toModel(schema, name?)` / `zodToModel(schema, name?)` build a Decaf model
+  class from a Zod object schema, preserving descriptions, requiredness, and
+  supported validation refinements.
+- `zodify(...)` and `zodifyValidation(...)` are the lower-level helpers used to
+  map a type name or a single validation descriptor to Zod.
+- `@decaf-ts/as-zod` exports its own `z` namespace that re-exports all of Zod
+  plus the `from`/`toModel` helpers. Since Zod 4.6 the upstream `z` object is
+  frozen, so helpers cannot be attached to `import { z } from "zod"`; import
+  `z` from `@decaf-ts/as-zod` instead.
+
+Zod version support: `^0.0.1` targets Zod 3.x; `^1.0.0` (current major) targets
+Zod 4.x. The package depends on `zod` `^4.6.7`.
+
+The package is side-effect free on import (`sideEffects: false`) and no longer
+registers its library version with `Metadata.registerLibrary` on import. There
+is no explicit install facade; the cross-package migration notes live at
+`workdocs/migrations/SAA-5410-explicit-install-facades.md` in the workspace root.
+
 
 ### How to Use
 
 - [Initial Setup](./workdocs/tutorials/For%20Developers.md#_initial-setup_)
 - [Installation](./workdocs/tutorials/For%20Developers.md#installation)
 
+## Install
 
+```bash
+npm install @decaf-ts/as-zod @decaf-ts/decorator-validation @decaf-ts/decoration zod
+```
 
+`zod` is a runtime dependency of `@decaf-ts/as-zod`, and the decorators come
+from `@decaf-ts/decorator-validation` / `@decaf-ts/decoration`. The package is
+side-effect free on import, does not self-register its version, and has no
+`installX()` facade; all helpers are available directly from the package root
+(`modelToZod`, `zodToModel`, `zodify`, `zodifyValidation`, `zFrom`, `zToModel`,
+and the `z` namespace).
+
+## Model to Zod
+
+Import `z` from `@decaf-ts/as-zod` (not from `zod`) to get Zod's API plus the
+`from` and `toModel` helpers:
+
+```ts
+import { z } from "@decaf-ts/as-zod";
+import {
+  Model,
+  ModelArg,
+  minlength,
+  model,
+  required,
+  type,
+} from "@decaf-ts/decorator-validation";
+
+@model()
+class Person extends Model {
+  @required()
+  @type(String)
+  @minlength(2)
+  name!: string;
+
+  @type(Number)
+  age?: number;
+
+  constructor(arg?: ModelArg<Person>) {
+    super(arg);
+  }
+}
+
+const schema = z.from(Person);
+
+schema.parse({ name: "Ada" });          // ok; age is optional
+schema.safeParse({ name: "A" }).success; // false (minlength 2)
+```
+
+`modelToZod` is the direct helper and accepts either a model class or an
+instance:
+
+```ts
+import { modelToZod } from "@decaf-ts/as-zod";
+
+const fromClass = modelToZod(Person);
+const fromInstance = modelToZod(new Person({ name: "Ada" }));
+```
+
+### What is mapped from decorators
+
+- `@required()` makes the field required; otherwise the Zod schema is optional.
+- `@description(...)` on the class becomes `schema.description`; on a field it
+  becomes the field schema description.
+- `@type(...)`, `@list(...)`, and `@set(...)` map to primitives, nested models,
+  arrays, and sets; multiple types (`@type([String, Number])`) map to a union.
+- `@min`, `@max`, `@step` map to Zod number/date bounds and `multipleOf`.
+- `@minlength`, `@maxlength` map to string/array/set min/max checks.
+- `@enum` maps to `z.enum` (string values), `z.literal`, or a literal union.
+- `@pattern`, `@url`, `@email`, `@password` map to regex checks using the
+  registered pattern in the decorator metadata.
+- `@date(...)` is treated as a type (`z.date()`), not as a refinement; calling
+  `zodifyValidation` with the date validator throws a `TypeError`.
+
+### Nested models and collections
+
+```ts
+import { z } from "@decaf-ts/as-zod";
+import {
+  list,
+  Model,
+  ModelArg,
+  model,
+  required,
+  set,
+  type,
+} from "@decaf-ts/decorator-validation";
+
+@model()
+class Address extends Model {
+  @required()
+  @type(String)
+  street!: string;
+
+  constructor(arg?: ModelArg<Address>) {
+    super(arg);
+  }
+}
+
+@model()
+class Customer extends Model {
+  @required()
+  @type(String)
+  name!: string;
+
+  @type(Address)
+  primaryAddress?: Address;
+
+  @type(Array)
+  @list(Address)
+  addresses?: Address[];
+
+  @type(Set)
+  @set(String)
+  tags?: Set<string>;
+
+  constructor(arg?: ModelArg<Customer>) {
+    super(arg);
+  }
+}
+
+const customerSchema = z.from(Customer);
+```
+
+## Zod to Model
+
+Use `z.toModel(schema, name?)` to generate a Decaf model class from a Zod object
+schema. The class name comes from the explicit `name`, then the schema
+description, then the generated fallback name:
+
+```ts
+import { z } from "@decaf-ts/as-zod";
+
+const userSchema = z
+  .object({
+    name: z.string().min(2).max(40),
+    role: z.enum(["admin", "user"]),
+    age: z.number().min(0).optional(),
+  })
+  .describe("User");
+
+const User = z.toModel(userSchema, "User");
+const user = new User({ name: "Ada", role: "admin" });
+
+const roundTrip = z.from(User); // ZodObject with the same constraints
+```
+
+Zod support on the inverse path is intentionally bounded:
+
+- The root schema must be a `ZodObject`; anything else throws.
+- Supported shapes include strings, numbers, booleans, bigints, dates, objects,
+  enums, literals, unions, arrays, sets, and `optional`/`nullable` wrappers.
+- Recursive object schemas are supported and produce self-referencing models.
+- `ZodDefault`, `ZodCatch`, `ZodReadonly`, and `ZodBranded` wrappers are rejected
+  with an error instead of being silently dropped.
+- A union that mixes enum/literal values with type refs is rejected.
+
+## Lower-level helpers
+
+```ts
+import { z } from "@decaf-ts/as-zod";
+import { zodify, zodifyValidation } from "@decaf-ts/as-zod";
+import {
+  MinValidatorOptions,
+  PatternValidatorOptions,
+  ValidationKeys,
+} from "@decaf-ts/decorator-validation";
+
+zodify("string");                    // ZodString
+zodify("date");                      // ZodDate
+zodify(["string", "number"]);        // ZodUnion
+zodify("array", z.string());         // ZodArray
+zodify("set", z.number());           // ZodSet
+zodify("Person");                    // resolves a registered @model by name
+
+const minSchema = zodifyValidation(z.number(), ValidationKeys.MIN, {
+  [ValidationKeys.MIN]: 3,
+} as MinValidatorOptions);
+
+const patternSchema = zodifyValidation(z.string(), ValidationKeys.PATTERN, {
+  [ValidationKeys.PATTERN]: "^test$",
+} as PatternValidatorOptions);
+```
+
+`zodify` throws `Unzodifiable type: <name>` when a type name is not a primitive,
+container, or registered model.
+
+## Type helpers
+
+The package exports compile-time helpers:
+
+- `ZodFrom<M>` — inferred `ZodObject` type for a model constructor.
+- `ModelFromZod<S, M>` — constructor type returned by `zodToModel`.
+- `ListOf<T>` and `SetOf<T>` — helpers when an explicit collection type is
+  needed in model declarations.
+
+```ts
+import type { ModelFromZod, ZodFrom } from "@decaf-ts/as-zod";
+
+type PersonSchema = ZodFrom<Person>;
+type PersonCtor = ModelFromZod<PersonSchema>;
+```
+
+## FAQ and known issues
+
+- **Why does `import { z } from "zod"; z.from(Person)` fail?** `from` and
+  `toModel` live on the `z` namespace exported by `@decaf-ts/as-zod`; import `z`
+  from this package instead. The upstream Zod 4.6 namespace is frozen and cannot
+  be extended.
+- **Why is a field optional even though it has `@type(...)`?** Add `@required()`;
+  only required fields are non-optional in the generated schema.
+- **Why does `zodify("MyModel")` throw "Unzodifiable type"?** The model must be
+  decorated with `@model()` and imported before calling `zodify` so it is
+  registered.
+- **Can I convert a non-object Zod schema to a model?** No. `zodToModel`
+  requires a root `ZodObject`.
+- **Are `@default`/transforms supported?** No; `ZodDefault`, `ZodCatch`,
+  `ZodReadonly`, and `ZodBranded` wrappers are explicitly rejected.
+- **Does the package register itself with Decaf metadata on import?** No. The
+  import-time `Metadata.registerLibrary("@decaf-ts/as-zod", ...)` call was
+  removed, and there is no `installX()` facade in this package. If you need it
+  in `Metadata.libraries()`, register it explicitly:
+  `Metadata.allowReregistration(true); Metadata.registerLibrary("@decaf-ts/as-zod", VERSION); Metadata.allowReregistration(false);`
+  (`VERSION`/`COMMIT`/`FULL_VERSION` are still replaced at build time).
 
 ## Coding Principles
 
@@ -93,11 +337,11 @@ If you have bug reports, questions or suggestions please [create a new issue](ht
 
 ## Contributing
 
-I am grateful for any contributions made to this project. Please read [this](./workdocs/98-Contributing.md) to get started.
+I am grateful for any contributions made to this project. Please read [this](./workdocs/tutorials/Contributing.md) to get started.
 
 ## Supporting
 
-The first and easiest way you can support it is by [Contributing](./workdocs/98-Contributing.md). Even just finding a typo in the documentation is important.
+The first and easiest way you can support it is by [Contributing](./workdocs/tutorials/Contributing.md). Even just finding a typo in the documentation is important.
 
 Financial support is always welcome and helps keep both me and the project alive and healthy.
 

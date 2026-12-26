@@ -1,5 +1,3 @@
-import { Metadata } from "@decaf-ts/decoration";
-
 export * from "./zod";
 export * from "./overrides";
 export * as z from "./z";
@@ -29,4 +27,3 @@ export const COMMIT = "##COMMIT##";
 export const FULL_VERSION = "##FULL_VERSION##";
 
 
-Metadata.registerLibrary("@decaf-ts/as-zod", VERSION);
