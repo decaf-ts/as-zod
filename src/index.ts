@@ -1,9 +1,24 @@
+/**
+ * @description Decaf-ts' Zod compatibility module.
+ * @summary Enables two-way conversion between decorated Decaf models and Zod
+ * schemas. The package root exposes {@link modelToZod} and {@link zodify} /
+ * {@link zodifyValidation} for model-to-Zod translation, {@link zodToModel} for
+ * Zod-to-model generation, the {@link zFrom} and {@link zToModel} convenience
+ * wrappers, the {@link z} namespace (all of Zod plus `from`/`toModel`), the
+ * {@link ZodFrom}, {@link ModelFromZod}, {@link ZodSchemaFor}, {@link ZodShapeFor},
+ * {@link ListOf}, and {@link SetOf} type helpers, and the build metadata
+ * constants {@link VERSION}, {@link COMMIT}, and {@link FULL_VERSION}.
+ * @module as-zod
+ */
 export * from "./zod";
-export * from "./overrides";
+export { modelToZod, zFrom } from "./to-zod/builder";
+export { zodifyValidation } from "./to-zod/checks";
+export { zodify } from "./to-zod/builder";
+export { zodToModel, zToModel } from "./from-zod/builder";
 export * as z from "./z";
 
 /**
- * @description Current version of the reflection package
+ * @description Current version of the as-zod package
  * @summary Stores the semantic version number of the package
  * @const VERSION
  * @memberOf module:as-zod
@@ -15,6 +30,7 @@ export const VERSION = "##VERSION##";
  * @summary Stores the current git commit hash for the package. The build replaces
  * the placeholder with the actual commit hash at publish time.
  * @const COMMIT
+ * @memberOf module:as-zod
  */
 export const COMMIT = "##COMMIT##";
 
@@ -23,7 +39,6 @@ export const COMMIT = "##COMMIT##";
  * @summary Stores the semver version and commit hash for the package.
  * The build replaces the placeholder with the actual `<version>-<commit>` value at publish time.
  * @const FULL_VERSION
+ * @memberOf module:as-zod
  */
 export const FULL_VERSION = "##FULL_VERSION##";
-
-

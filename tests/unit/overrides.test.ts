@@ -19,8 +19,7 @@ import {
   ExtendedMetadata,
 } from "@decaf-ts/decorator-validation";
 import { description, Metadata } from "@decaf-ts/decoration";
-import { z } from "../../src";
-import { modelToZod, zodify, zodifyValidation } from "../../src/overrides";
+import { modelToZod, z, zodify, zodifyValidation } from "../../src";
 
 @model()
 class NamePreservationModel extends Model {

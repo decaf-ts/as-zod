@@ -17,4 +17,41 @@ describe("package entrypoint", () => {
       Metadata.registerLibrary("@decaf-ts/as-zod", "0.0.0-test")
     ).toThrow(/Library already @decaf-ts\/as-zod registered with version 0.0.0-test/);
   });
+
+  it("preserves root exports without leaking cache internals", () => {
+    expect(Object.keys(entry).sort()).toEqual([
+      "COMMIT",
+      "FULL_VERSION",
+      "VERSION",
+      "modelToZod",
+      "z",
+      "zFrom",
+      "zToModel",
+      "zodToModel",
+      "zodify",
+      "zodifyValidation",
+    ]);
+    expect(entry).not.toHaveProperty("getOrBuildModelSchema");
+    expect(entry).not.toHaveProperty("schemaCache");
+    expect(entry).not.toHaveProperty("cache");
+
+    for (const name of [
+      "zodify",
+      "zodifyValidation",
+      "modelToZod",
+      "zodToModel",
+      "zFrom",
+      "zToModel",
+    ] as const) {
+      expect(typeof entry[name]).toBe("function");
+    }
+
+    expect(entry.COMMIT).toBe("##COMMIT##");
+    expect(entry.FULL_VERSION).toBe("##FULL_VERSION##");
+    expect(entry.z).toBeDefined();
+    expect(typeof entry.z.from).toBe("function");
+    expect(typeof entry.z.toModel).toBe("function");
+    expect(typeof entry.z.ZodObject).toBe("function");
+    expect(typeof entry.z.string).toBe("function");
+  });
 });

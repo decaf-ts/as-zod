@@ -72,7 +72,10 @@ describe("Model as Zod", function () {
     expect(passwordSchema).toBeInstanceOf(z.ZodString);
     expect(passwordSchema.description).toBe("the password attribute");
     expect(passwordSchema.safeParse("short").success).toBe(false);
-    const expectedRegex = new RegExp(regexp.toString(), "g");
+    const expectedRegex = new RegExp(
+      regexp.source,
+      regexp.flags.replace(/[gy]/g, "")
+    );
     const passwordChecks = passwordSchema._def.checks.map(
       (check: any) => check?._zod?.def
     );

@@ -63,6 +63,24 @@ const fromClass = modelToZod(Person);
 const fromInstance = modelToZod(new Person({ name: "Ada" }));
 ```
 
+### Schema caching
+
+`modelToZod` and `z.from` cache the generated schema per model constructor
+using a fingerprint of the model's public metadata and its referenced nested
+models:
+
+- unchanged metadata returns the same schema instance on repeated calls;
+- mutating metadata, changing inheritance/prototypes, or changing a nested
+  model dependency rebuilds the schema;
+- a failed build is not cached, so the model can be converted after the
+  metadata is corrected.
+
+```ts
+const first = modelToZod(Person);
+const second = modelToZod(Person);
+second === first; // true while Person's metadata is unchanged
+```
+
 ### What is mapped from decorators
 
 - `@required()` makes the field required; otherwise the Zod schema is optional.
@@ -74,7 +92,9 @@ const fromInstance = modelToZod(new Person({ name: "Ada" }));
 - `@minlength`, `@maxlength` map to string/array/set min/max checks.
 - `@enum` maps to `z.enum` (string values), `z.literal`, or a literal union.
 - `@pattern`, `@url`, `@email`, `@password` map to regex checks using the
-  registered pattern in the decorator metadata.
+  registered pattern in the decorator metadata. Patterns may be a `RegExp`, a
+  raw source string, or a `/pattern/flags` string; stateful `g`/`y` flags are
+  stripped and `lastIndex` is reset so repeated parses are deterministic.
 - `@date(...)` is treated as a type (`z.date()`), not as a refinement; calling
   `zodifyValidation` with the date validator throws a `TypeError`.
 
@@ -186,6 +206,12 @@ const minSchema = zodifyValidation(z.number(), ValidationKeys.MIN, {
 const patternSchema = zodifyValidation(z.string(), ValidationKeys.PATTERN, {
   [ValidationKeys.PATTERN]: "^test$",
 } as PatternValidatorOptions);
+
+const flaggedPatternSchema = zodifyValidation(
+  z.string(),
+  ValidationKeys.PATTERN,
+  { [ValidationKeys.PATTERN]: "/^test$/gi" } as PatternValidatorOptions
+); // parses /pattern/flags; `g`/`y` are stripped so lastIndex stays 0
 ```
 
 `zodify` throws `Unzodifiable type: <name>` when a type name is not a primitive,
@@ -222,6 +248,13 @@ type PersonCtor = ModelFromZod<PersonSchema>;
   requires a root `ZodObject`.
 - **Are `@default`/transforms supported?** No; `ZodDefault`, `ZodCatch`,
   `ZodReadonly`, and `ZodBranded` wrappers are explicitly rejected.
+- **Why do repeated `modelToZod` calls return the same schema?** Schemas are
+  cached per model constructor and keyed by a fingerprint of the model's public
+  metadata and nested dependencies; the cache rebuilds when that metadata
+  changes and does not retain failed builds.
+- **Why does a `/g` or `/y` pattern not skip matches on repeated validation?**
+  Regex-backed validators compile to stateless regexes: `g`/`y` flags are
+  stripped and `lastIndex` is reset on the compiled regex.
 - **Does the package register itself with Decaf metadata on import?** No. The
   import-time `Metadata.registerLibrary("@decaf-ts/as-zod", ...)` call was
   removed, and there is no `installX()` facade in this package. If you need it
