@@ -28,7 +28,7 @@ Small addon to enable two-way conversion between Models and Zod
 
 Documentation available [here](https://decaf-ts.github.io/as-zod/)
 
-Minimal size: 46.8 KB kb gzipped
+Minimal size: 47.1 KB kb gzipped
 
 
 ### Description
@@ -60,10 +60,14 @@ stripped and `lastIndex` reset), so repeated validations are deterministic.
 Zod version support: `^0.0.1` targets Zod 3.x; `^1.0.0` (current major) targets
 Zod 4.x. The package depends on `zod` `^4.6.7`.
 
-The package is side-effect free on import (`sideEffects: false`) and no longer
-registers its library version with `Metadata.registerLibrary` on import. There
-is no explicit install facade; the cross-package migration notes live at
-`workdocs/migrations/SAA-5410-explicit-install-facades.md` in the workspace root.
+Importing the package entry point registers its library version with
+`Metadata.registerLibrary("@decaf-ts/as-zod", VERSION)` in `src/index.ts`.
+`package.json#sideEffects` truthfully lists the root entry modules so bundlers
+preserve that registration. The SAA-5410 explicit-install facade architecture
+(including removal of import-time version registration) was rejected and
+reverted; the package has no `installX()` facade and its helpers remain
+available directly from the package root. The SAA-5423 to-zod/from-zod module
+split, per-constructor schema cache, and stateless regex handling are retained.
 
 
 ### How to Use
@@ -78,11 +82,13 @@ npm install @decaf-ts/as-zod @decaf-ts/decorator-validation @decaf-ts/decoration
 ```
 
 `zod` is a runtime dependency of `@decaf-ts/as-zod`, and the decorators come
-from `@decaf-ts/decorator-validation` / `@decaf-ts/decoration`. The package is
-side-effect free on import, does not self-register its version, and has no
-`installX()` facade; all helpers are available directly from the package root
-(`modelToZod`, `zodToModel`, `zodify`, `zodifyValidation`, `zFrom`, `zToModel`,
-and the `z` namespace).
+from `@decaf-ts/decorator-validation` / `@decaf-ts/decoration`. Importing the
+package registers `@decaf-ts/as-zod` with `Metadata.registerLibrary` (the root
+entry is listed in `package.json#sideEffects`). There is no `installX()` facade;
+all helpers are available directly from the package root (`modelToZod`,
+`zodToModel`, `zodify`, `zodifyValidation`, `zFrom`, `zToModel`, and the `z`
+namespace). The SAA-5410 explicit-install architecture was rejected and
+reverted.
 
 ## Model to Zod
 
@@ -323,12 +329,13 @@ type PersonCtor = ModelFromZod<PersonSchema>;
 - **Why does a `/g` or `/y` pattern not skip matches on repeated validation?**
   Regex-backed validators compile to stateless regexes: `g`/`y` flags are
   stripped and `lastIndex` is reset on the compiled regex.
-- **Does the package register itself with Decaf metadata on import?** No. The
-  import-time `Metadata.registerLibrary("@decaf-ts/as-zod", ...)` call was
-  removed, and there is no `installX()` facade in this package. If you need it
-  in `Metadata.libraries()`, register it explicitly:
-  `Metadata.allowReregistration(true); Metadata.registerLibrary("@decaf-ts/as-zod", VERSION); Metadata.allowReregistration(false);`
-  (`VERSION`/`COMMIT`/`FULL_VERSION` are still replaced at build time).
+- **Does the package register itself with Decaf metadata on import?** Yes.
+  Importing `@decaf-ts/as-zod` calls
+  `Metadata.registerLibrary("@decaf-ts/as-zod", VERSION)` in `src/index.ts`; the
+  root entry is declared in `package.json#sideEffects` so bundlers keep that
+  call. There is no `installX()` facade — the SAA-5410 explicit-install
+  architecture was rejected and reverted (`VERSION`/`COMMIT`/`FULL_VERSION` are
+  replaced at build time).
 
 ## Coding Principles
 

@@ -27,7 +27,11 @@ stripped and `lastIndex` reset), so repeated validations are deterministic.
 Zod version support: `^0.0.1` targets Zod 3.x; `^1.0.0` (current major) targets
 Zod 4.x. The package depends on `zod` `^4.6.7`.
 
-The package is side-effect free on import (`sideEffects: false`) and no longer
-registers its library version with `Metadata.registerLibrary` on import. There
-is no explicit install facade; the cross-package migration notes live at
-`workdocs/migrations/SAA-5410-explicit-install-facades.md` in the workspace root.
+Importing the package entry point registers its library version with
+`Metadata.registerLibrary("@decaf-ts/as-zod", VERSION)` in `src/index.ts`.
+`package.json#sideEffects` truthfully lists the root entry modules so bundlers
+preserve that registration. The SAA-5410 explicit-install facade architecture
+(including removal of import-time version registration) was rejected and
+reverted; the package has no `installX()` facade and its helpers remain
+available directly from the package root. The SAA-5423 to-zod/from-zod module
+split, per-constructor schema cache, and stateless regex handling are retained.

@@ -8,8 +8,15 @@
  * {@link ZodFrom}, {@link ModelFromZod}, {@link ZodSchemaFor}, {@link ZodShapeFor},
  * {@link ListOf}, and {@link SetOf} type helpers, and the build metadata
  * constants {@link VERSION}, {@link COMMIT}, and {@link FULL_VERSION}.
+ * Importing this module deliberately registers the package in Decaf metadata
+ * via `Metadata.registerLibrary("@decaf-ts/as-zod", VERSION)`; the root entry
+ * is declared in `package.json#sideEffects`. The SAA-5410 explicit-install
+ * facade architecture was rejected and reverted, so no `installX()` helper is
+ * exposed.
  * @module as-zod
  */
+import { Metadata } from "@decaf-ts/decoration";
+
 export * from "./zod";
 export { modelToZod, zFrom } from "./to-zod/builder";
 export { zodifyValidation } from "./to-zod/checks";
@@ -42,3 +49,5 @@ export const COMMIT = "##COMMIT##";
  * @memberOf module:as-zod
  */
 export const FULL_VERSION = "##FULL_VERSION##";
+
+Metadata.registerLibrary("@decaf-ts/as-zod", VERSION);
