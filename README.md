@@ -28,7 +28,7 @@ Small addon to enable two-way conversion between Models and Zod
 
 Documentation available [here](https://decaf-ts.github.io/as-zod/)
 
-Minimal size: 47.1 KB kb gzipped
+Minimal size: 4.5 KB kb gzipped
 
 
 ### Description
